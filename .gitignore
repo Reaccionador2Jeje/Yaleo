@@ -1,0 +1,11 @@
+/.zig-cache/
+/zig-out/
+/.bundle/
+/vendor/
+/tmp/
+*.so
+*.dll
+*.dylib
+*.o
+*.obj
+*.exe

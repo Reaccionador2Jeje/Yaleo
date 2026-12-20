@@ -1,0 +1,46 @@
+name: Yaleo CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ruby:
+    name: Ruby checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+      - name: Syntax checks
+        run: |
+          ruby -c bin/yaleo
+          ruby -c lib/yaleo.rb
+          ruby -c lib/yaleo/project.rb
+          ruby -c lib/yaleo/native.rb
+      - name: Project manager tests
+        run: ruby test/project_test.rb
+
+  zig:
+    name: Zig build and tests
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.13.0
+      - name: Build native library
+        run: zig build
+      - name: Run native tests
+        run: zig build test

@@ -1,0 +1,79 @@
+#!/usr/bin/env ruby
+
+require_relative "../lib/yaleo"
+
+def usage
+  puts <<~HELP
+    Yaleo #{Yaleo::VERSION}
+
+    Usage:
+      yaleo new NAME [DIRECTORY] [--3d]
+      yaleo validate DIRECTORY
+      yaleo info DIRECTORY
+      yaleo version
+  HELP
+end
+
+command = ARGV.shift
+
+case command
+when "new"
+  name = ARGV.shift
+  dimension = ARGV.delete("--3d") ? "3d" : "2d"
+  directory = ARGV.shift || name
+  unless name && directory
+    usage
+    exit 1
+  end
+
+  begin
+    project = Yaleo::Project.create(directory, name: name, dimension: dimension)
+    puts "Created Yaleo project: #{project.path}"
+    puts "Dimension: #{dimension}"
+  rescue StandardError => e
+    warn "Error: #{e.message}"
+    exit 1
+  end
+when "validate"
+  directory = ARGV.shift
+  unless directory
+    usage
+    exit 1
+  end
+
+  begin
+    project = Yaleo::Project.new(directory)
+    errors = project.validate
+    if errors.empty?
+      puts "Project is valid: #{project.name}"
+    else
+      errors.each { |error| warn "- #{error}" }
+      exit 1
+    end
+  rescue StandardError => e
+    warn "Error: #{e.message}"
+    exit 1
+  end
+when "info"
+  directory = ARGV.shift
+  unless directory
+    usage
+    exit 1
+  end
+
+  begin
+    project = Yaleo::Project.new(directory)
+    puts "Name: #{project.name}"
+    puts "Path: #{project.path}"
+    puts "Main scene: #{project.main_scene}"
+    puts "Dimension: #{project.data.dig("settings", "dimension")}"
+  rescue StandardError => e
+    warn "Error: #{e.message}"
+    exit 1
+  end
+when "version"
+  puts "Yaleo #{Yaleo::VERSION}"
+else
+  usage
+  exit(command ? 1 : 0)
+end
