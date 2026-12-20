@@ -45,9 +45,6 @@ module Yaleo
       scene = { "format_version" => 1, "name" => "Main Scene", "entities" => [] }
       File.write(File.join(root, "scenes", "main.json"), JSON.pretty_generate(scene) + "\n")
       new(root)
-    rescue
-      FileUtils.remove_entry(root) if defined?(root) && root && File.directory?(root)
-      raise
     end
 
     def name
