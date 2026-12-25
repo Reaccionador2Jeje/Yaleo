@@ -1,79 +1,86 @@
 #!/usr/bin/env ruby
+# Updated for Yaleo 0.2: templates, graphical editor, player and assets.
 
 require_relative "../lib/yaleo"
+require "optparse"
 
 def usage
   puts <<~HELP
     Yaleo #{Yaleo::VERSION}
 
     Usage:
-      yaleo new NAME [DIRECTORY] [--3d]
+      yaleo new NAME [DIRECTORY] [--3d] [--template platformer|collect3d|blank]
       yaleo validate DIRECTORY
       yaleo info DIRECTORY
+      yaleo edit DIRECTORY
+      yaleo play DIRECTORY
+      yaleo import DIRECTORY FILE.bmp
       yaleo version
   HELP
 end
 
-command = ARGV.shift
-
-case command
-when "new"
-  name = ARGV.shift
-  dimension = ARGV.delete("--3d") ? "3d" : "2d"
-  directory = ARGV.shift || name
-  unless name && directory
-    usage
-    exit 1
-  end
-
-  begin
-    project = Yaleo::Project.create(directory, name: name, dimension: dimension)
+begin
+  command = ARGV.shift
+  case command
+  when "new"
+    dimension = nil
+    template = "blank"
+    OptionParser.new do |parser|
+      parser.on("--3d") { dimension = "3d" }
+      parser.on("--template TYPE") { |value| template = value }
+    end.parse!(ARGV)
+    name, directory = ARGV
+    raise ArgumentError, "Give your project a name" if !name || ARGV.size > 2
+    project = Yaleo::Templates.create(directory || name,name: name,type: template,dimension: dimension)
     puts "Created Yaleo project: #{project.path}"
-    puts "Dimension: #{dimension}"
-  rescue StandardError => e
-    warn "Error: #{e.message}"
-    exit 1
-  end
-when "validate"
-  directory = ARGV.shift
-  unless directory
-    usage
-    exit 1
-  end
-
-  begin
+    puts "Dimension: #{project.data.dig("settings","dimension")}"
+  when "validate", "info", "edit", "play", "import"
+    frames = nil
+    if %w[edit play].include?(command)
+      OptionParser.new { |parser| parser.on("--frames N",Integer) { |v| frames = v } }.parse!(ARGV)
+      raise ArgumentError,"Frames must be positive" if frames && frames <= 0
+    end
+    raise ArgumentError,"Give a project directory" unless ARGV[0]
+    directory = ARGV.shift
     project = Yaleo::Project.new(directory)
     errors = project.validate
-    if errors.empty?
+    raise ArgumentError, errors.join("; ") unless errors.empty?
+    case command
+    when "validate"
       puts "Project is valid: #{project.name}"
-    else
-      errors.each { |error| warn "- #{error}" }
-      exit 1
+    when "info"
+      scene = Yaleo::Scene.load(project.main_scene)
+      puts "Name: #{project.name}\nPath: #{project.path}\nMain scene: #{project.main_scene}\nDimension: #{project.data.dig("settings","dimension")}\nObjects: #{scene.entities.size}"
+    when "import"
+      source = ARGV.shift
+      raise ArgumentError,"Choose an existing BMP file" unless source && File.file?(source) && File.extname(source).downcase == ".bmp" && File.binread(source,2) == "BM"
+      destination = project.resolve("assets/textures/#{File.basename(source)}",folder: "assets")
+      raise ArgumentError,"Texture already exists" if File.exist?(destination)
+      FileUtils.cp(source,destination)
+      puts "Imported #{destination}"
+    when "edit", "play"
+      require_relative "../lib/yaleo/native"
+      require_relative "../lib/yaleo/sdl"
+      require_relative "../lib/yaleo/#{command == "edit" ? "editor" : "player"}"
+      settings = project.data.dig("settings","window")
+      width,height = command == "edit" ? [1280,720] : [settings["width"],settings["height"]]
+      window = Yaleo::SDL::Window.new("Yaleo - #{project.name}",width,height)
+      begin
+        app = command == "edit" ? Yaleo::Editor.new(project,native: Yaleo::Native) : Yaleo::Player.new(project,native: Yaleo::Native)
+        app.run(window,frames: frames)
+      ensure
+        window.close
+      end
     end
-  rescue StandardError => e
-    warn "Error: #{e.message}"
-    exit 1
-  end
-when "info"
-  directory = ARGV.shift
-  unless directory
+  when "version", "--version"
+    puts "Yaleo #{Yaleo::VERSION}"
+  when nil, "help", "--help"
+    usage
+  else
     usage
     exit 1
   end
-
-  begin
-    project = Yaleo::Project.new(directory)
-    puts "Name: #{project.name}"
-    puts "Path: #{project.path}"
-    puts "Main scene: #{project.main_scene}"
-    puts "Dimension: #{project.data.dig("settings", "dimension")}"
-  rescue StandardError => e
-    warn "Error: #{e.message}"
-    exit 1
-  end
-when "version"
-  puts "Yaleo #{Yaleo::VERSION}"
-else
-  usage
-  exit(command ? 1 : 0)
+rescue StandardError, LoadError => e
+  warn "Error: #{e.message}"
+  exit 1
 end

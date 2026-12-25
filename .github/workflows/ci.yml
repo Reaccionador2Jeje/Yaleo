@@ -1,3 +1,4 @@
+# Updated for Yaleo 0.2: test native Ruby bridge and SDL3 graphics.
 name: Yaleo CI
 
 on:
@@ -11,36 +12,70 @@ permissions:
   contents: read
 
 jobs:
-  ruby:
-    name: Ruby checks
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: "3.3"
-      - name: Syntax checks
-        run: |
-          ruby -c bin/yaleo
-          ruby -c lib/yaleo.rb
-          ruby -c lib/yaleo/project.rb
-          ruby -c lib/yaleo/native.rb
-      - name: Project manager tests
-        run: ruby test/project_test.rb
-
-  zig:
-    name: Zig build and tests
+  engine:
+    name: Engine and editor (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.13.0
-      - name: Build native library
-        run: zig build
-      - name: Run native tests
-        run: zig build test
+      - name: Ruby syntax and tests
+        run: |
+          set -euo pipefail
+          ruby -c bin/yaleo
+          while IFS= read -r file; do ruby -c "$file"; done < <(find lib test -name '*.rb')
+          gem install minitest --no-document
+          ruby test/project_test.rb
+          ruby test/runtime_test.rb
+      - name: Native build and ABI tests
+        run: |
+          zig build
+          zig build test
+          ruby test/native_bridge_test.rb
+      - name: Fetch and build SDL3
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            RUNNER_TEMP=$(cygpath -u "$RUNNER_TEMP")
+          fi
+          git clone --depth 1 --branch release-3.2.10 https://github.com/libsdl-org/SDL.git "$RUNNER_TEMP/sdl-source"
+          cmake -S "$RUNNER_TEMP/sdl-source" -B "$RUNNER_TEMP/sdl-build" -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF "-DCMAKE_INSTALL_PREFIX=$RUNNER_TEMP/sdl-install"
+          cmake --build "$RUNNER_TEMP/sdl-build" --config Release --parallel 2
+          cmake --install "$RUNNER_TEMP/sdl-build" --config Release
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            library=$(find "$RUNNER_TEMP/sdl-install" -name SDL3.dll -print -quit)
+            library=$(cygpath -w "$library")
+          else
+            library=$(find "$RUNNER_TEMP/sdl-install" -name libSDL3.so.0 -print -quit)
+          fi
+          test -n "$library"
+          echo "YALEO_SDL3=$library" >> "$GITHUB_ENV"
+      - name: Smoke test both editor and game runtime
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_RENDER_DRIVER: software
+        run: |
+          set -euo pipefail
+          ruby bin/yaleo new "Platformer" tmp/platformer --template platformer
+          ruby bin/yaleo new "Garden" tmp/garden --template collect3d
+          ruby bin/yaleo validate tmp/platformer
+          ruby bin/yaleo edit tmp/platformer --frames 3
+          ruby bin/yaleo play tmp/platformer --frames 3
+          ruby bin/yaleo edit tmp/garden --frames 3
+          ruby bin/yaleo play tmp/garden --frames 3
+      - name: Upload core
+        uses: actions/upload-artifact@v4
+        with:
+          name: yaleo-core-${{ matrix.os }}
+          path: zig-out/

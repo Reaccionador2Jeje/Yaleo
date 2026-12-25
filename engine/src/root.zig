@@ -1,7 +1,8 @@
+// Updated for Yaleo 0.2: native collision queries.
 const std = @import("std");
 
 pub const version_major: u32 = 0;
-pub const version_minor: u32 = 1;
+pub const version_minor: u32 = 2;
 pub const max_entities: usize = 4096;
 
 const Slot = struct {
@@ -131,4 +132,27 @@ test "entity capacity is bounded" {
     }
     try std.testing.expectEqual(@as(u32, max_entities), yaleo_entity_count());
     try std.testing.expectEqual(@as(u64, 0), yaleo_entity_create());
+}
+
+// Bounds use center coordinates followed by width, height, depth.
+pub export fn yaleo_aabb_overlap(a: *const [6]f32, b: *const [6]f32, dimensions: u32) callconv(.C) u8 {
+    if (dimensions != 2 and dimensions != 3) return 0;
+    const count: usize = @intCast(dimensions);
+    for (0..count) |axis| {
+        if (!std.math.isFinite(a[axis]) or !std.math.isFinite(b[axis]) or
+            !std.math.isFinite(a[axis + 3]) or !std.math.isFinite(b[axis + 3]) or
+            a[axis + 3] <= 0 or b[axis + 3] <= 0) return 0;
+        if (@abs(a[axis] - b[axis]) >= (a[axis + 3] + b[axis + 3]) / 2) return 0;
+    }
+    return 1;
+}
+
+test "AABB collision respects depth and excludes touching edges" {
+    const a = [6]f32{ 0, 0, 0, 10, 10, 10 };
+    const b = [6]f32{ 4, 0, 30, 10, 10, 10 };
+    const c = [6]f32{ 10, 0, 0, 10, 10, 10 };
+    try std.testing.expectEqual(@as(u8, 1), yaleo_aabb_overlap(&a, &b, 2));
+    try std.testing.expectEqual(@as(u8, 0), yaleo_aabb_overlap(&a, &b, 3));
+    try std.testing.expectEqual(@as(u8, 0), yaleo_aabb_overlap(&a, &c, 2));
+    try std.testing.expectEqual(@as(u8, 0), yaleo_aabb_overlap(&a, &c, 4));
 }

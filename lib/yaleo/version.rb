@@ -1,3 +1,4 @@
+# Updated for Yaleo 0.2.
 module Yaleo
-  VERSION = "0.1.0"
+  VERSION = "0.2.0"
 end

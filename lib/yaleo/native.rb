@@ -1,3 +1,4 @@
+# Updated for Yaleo 0.2: collision query and managed Fiddle buffers.
 require "fiddle"
 require "fiddle/import"
 
@@ -9,6 +10,8 @@ module Yaleo
       ENV["YALEO_CORE"],
       File.expand_path("../../zig-out/lib/libyaleo_core.so", __dir__),
       File.expand_path("../../zig-out/bin/yaleo_core.dll", __dir__),
+      File.expand_path("../../zig-out/bin/libyaleo_core.dll", __dir__),
+      File.expand_path("../../zig-out/lib/yaleo_core.dll", __dir__),
       File.expand_path("../../zig-out/lib/libyaleo_core.dylib", __dir__)
     ].compact
 
@@ -25,6 +28,12 @@ module Yaleo
     extern "unsigned int yaleo_entity_count()"
     extern "unsigned char yaleo_transform_set_position(unsigned long long, float, float, float)"
     extern "unsigned char yaleo_transform_get_position(unsigned long long, void*, void*, void*)"
+
+    extern "unsigned char yaleo_aabb_overlap(void*, void*, unsigned int)"
+
+    def self.overlap?(a,b,dimensions)
+      yaleo_aabb_overlap((a["position"] + a["size"]).pack("f6"), (b["position"] + b["size"]).pack("f6"), dimensions) == 1
+    end
 
     def self.version
       "#{yaleo_version_major}.#{yaleo_version_minor}"
@@ -51,7 +60,7 @@ module Yaleo
     end
 
     def self.position(handle)
-      pointers = 3.times.map { Fiddle::Pointer.malloc(Fiddle::SIZEOF_FLOAT) }
+      pointers = 3.times.map { Fiddle::Pointer.malloc(Fiddle::SIZEOF_FLOAT, Fiddle::RUBY_FREE) }
       result = yaleo_transform_get_position(handle, *pointers)
       raise ArgumentError, "Invalid or expired entity handle" unless result == 1
       pointers.map { |pointer| pointer[0, Fiddle::SIZEOF_FLOAT].unpack1("f") }
