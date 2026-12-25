@@ -43,6 +43,11 @@ jobs:
           zig build
           zig build test
           ruby test/native_bridge_test.rb
+      - name: Install Linux SDL3 build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxkbcommon-dev libgl-dev
       - name: Fetch and build SDL3
         run: |
           set -euo pipefail
@@ -50,7 +55,7 @@ jobs:
             RUNNER_TEMP=$(cygpath -u "$RUNNER_TEMP")
           fi
           git clone --depth 1 --branch release-3.2.10 https://github.com/libsdl-org/SDL.git "$RUNNER_TEMP/sdl-source"
-          cmake -S "$RUNNER_TEMP/sdl-source" -B "$RUNNER_TEMP/sdl-build" -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF "-DCMAKE_INSTALL_PREFIX=$RUNNER_TEMP/sdl-install"
+          cmake -S "$RUNNER_TEMP/sdl-source" -B "$RUNNER_TEMP/sdl-build" -DCMAKE_BUILD_TYPE=Release -DSDL_INSTALL=ON -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF "-DCMAKE_INSTALL_PREFIX=$RUNNER_TEMP/sdl-install"
           cmake --build "$RUNNER_TEMP/sdl-build" --config Release --parallel 2
           cmake --install "$RUNNER_TEMP/sdl-build" --config Release
           if [[ "$RUNNER_OS" == "Windows" ]]; then
