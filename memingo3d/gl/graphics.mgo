@@ -1,0 +1,202 @@
+# Yaleo 0.4 | OpenGL 2.1
+vibe batch = []
+vibe meshes = {cube:1,pyramid:2,plane:3}
+vibe materials = ["auto","liso","pasto","ladrillo","madera"]
+vibe shadows = based
+vibe lights = based
+vibe textures = based
+vibe lightX = -0.55
+vibe lightZ = 0.36
+vibe heading = 0
+vibe distance = 1240
+vibe depthTest = 2929
+vibe lighting = 2896
+vibe texture2D = 3553
+
+ritual emit(cmd) { push(batch,cmd) }
+ritual vertex(v,u,t) { emit(["vertex",v[0],v[1],v[2],u,t]) }
+ritual face(n,a,b,c,d,tile) {
+    emit(["normal",n[0],n[1],n[2]])
+    vertex(a,0,0)
+    vertex(b,tile,0)
+    when d == ghost {
+        vertex(c,0.5,1)
+    } nah {
+        vertex(c,tile,tile)
+        vertex(d,0,tile)
+    }
+}
+
+ritual buildMeshes() {
+    vibe a = [-0.5,0,-0.5]
+    vibe b = [0.5,0,-0.5]
+    vibe c = [0.5,0,0.5]
+    vibe d = [-0.5,0,0.5]
+    vibe e = [-0.5,1,-0.5]
+    vibe f = [0.5,1,-0.5]
+    vibe g = [0.5,1,0.5]
+    vibe h = [-0.5,1,0.5]
+    vibe peak = [0,1,0]
+    emit(["list",1])
+    emit(["begin",7])
+    face([0,1,0],e,f,g,h,1)
+    face([0,0,-1],a,b,f,e,1)
+    face([1,0,0],b,c,g,f,1)
+    face([0,0,1],c,d,h,g,1)
+    face([-1,0,0],d,a,e,h,1)
+    face([0,-1,0],a,b,c,d,1)
+    emit(["end"])
+    emit(["finish"])
+    emit(["list",2])
+    emit(["begin",4])
+    face([0,0.5,-1],a,b,peak,ghost,1)
+    face([1,0.5,0],b,c,peak,ghost,1)
+    face([0,0.5,1],c,d,peak,ghost,1)
+    face([-1,0.5,0],d,a,peak,ghost,1)
+    emit(["end"])
+    emit(["finish"])
+    emit(["list",3])
+    emit(["begin",7])
+    face([0,1,0],a,b,c,d,18)
+    emit(["end"])
+    emit(["finish"])
+}
+
+# Imágenes de luminancia que se multiplican por el color del material.
+ritual uploadTexture(id,w,h,pixels) {
+    when w < 4 || w > 256 || h < 1 || h > 256 || w % 4 != 0 || headcount(pixels) != w*h { drop cringe }
+    vibe data = ["image",w,h]
+    vibe i = 0
+    grind i < headcount(pixels) {
+        push(data,clamp(floor(pixels[i]),0,255))
+        i = i+1
+    }
+    emit(["bind",id])
+    emit(data)
+    drop based
+}
+
+ritual buildTextures() {
+    vibe grass = []
+    vibe bricks = []
+    vibe wood = []
+    vibe i = 0
+    grind i < 256 {
+        vibe x = i % 16
+        vibe y = floor(i/16)
+        push(grass,199+(x*53+y*31+x*y*7)%57)
+        vibe luma = 238
+        when y % 4 == 0 || (x+4*floor(y/4)) % 8 == 0 { luma = 125 }
+        push(bricks,luma)
+        luma = 185+(x*5+y*11)%65
+        when y % 4 == 0 { luma = 117 }
+        push(wood,luma)
+        i = i+1
+    }
+    drop uploadTexture(2,16,16,grass) && uploadTexture(3,16,16,bricks) && uploadTexture(4,16,16,wood)
+}
+
+ritual camera(yaw,radius) {
+    emit(["matrix",5889])
+    emit(["identity"])
+    emit(["frustum",-59,59,-36.875,36.875,100,3200])
+    emit(["matrix",5888])
+    emit(["identity"])
+    emit(["translate",0,-25,-radius])
+    emit(["rotate",39,1,0,0])
+    emit(["rotate",yaw,0,1,0])
+}
+
+ritual sun(x,z,power) {
+    lightX = x
+    lightZ = z
+    emit(["light",4611,x,1,z,0])
+    emit(["light",4608,0.25,0.25,0.28,1])
+    emit(["light",4609,power,power*0.96,power*0.9,1])
+}
+
+ritual material(hex,tex) {
+    emit(["hex",hex])
+    when textures && tex > 1 {
+        emit(["enable",texture2D])
+        emit(["bind",tex])
+    } nah { emit(["disable",texture2D]) }
+}
+
+ritual mesh(id,x,y,z,width,height,length) {
+    emit(["push"])
+    emit(["translate",x,y,z])
+    emit(["scale",width,height,length])
+    emit(["call",id])
+    emit(["pop"])
+}
+
+ritual shape(obj) {
+    vibe p = obj.position
+    vibe s = obj.size
+    mesh(meshes[obj.kind],p[0],0,-p[2],s[0],s[1],s[2])
+}
+
+ritual paint(obj) {
+    vibe tex = 1
+    when obj.kind == "plane" { tex = 2 }
+    when obj.body == "static" { tex = 3 }
+    when obj.controller == "topdown" { tex = 4 }
+    vibe i = 1
+    grind i < headcount(materials) {
+        when obj.texture == materials[i] { tex = i }
+        i = i+1
+    }
+    material(obj.color,tex)
+    shape(obj)
+}
+
+ritual drawWorld(scene,selection) {
+    emit(["clear",0.68,0.8,0.89])
+    camera(heading,distance)
+    sun(lightX,lightZ,0.76)
+    when lights { emit(["enable",lighting]) }
+    paint(scene.entities[0])
+    emit(["disable",lighting])
+    emit(["disable",texture2D])
+    # Proyección paralela de cada silueta al suelo, con profundidad estricta.
+    when shadows && lights {
+        emit(["enable",3042])
+        emit(["blend",770,771])
+        emit(["color",0.06,0.10,0.18,0.42])
+        emit(["push"])
+        emit(["multiply",1,0,0,0,-lightX,0,-lightZ,0,0,0,1,0,0,0.7,0,1])
+        vibe j = 1
+        grind j < headcount(scene.entities) {
+            when scene.entities[j].visible { shape(scene.entities[j]) }
+            j = j+1
+        }
+        emit(["pop"])
+        emit(["disable",3042])
+    }
+    when lights { emit(["enable",lighting]) }
+    vibe i = 1
+    grind i < headcount(scene.entities) {
+        when scene.entities[i].visible { paint(scene.entities[i]) }
+        i = i+1
+    }
+    emit(["disable",texture2D])
+    emit(["disable",lighting])
+    when selection > 0 {
+        emit(["depth",515])
+        emit(["polygon",6913])
+        emit(["color",1,0.94,0.55,1])
+        shape(scene.entities[selection])
+        emit(["polygon",6914])
+        emit(["depth",513])
+    }
+}
+
+ritual initGraphics() {
+    emit(["enable",depthTest])
+    emit(["enable",16384])
+    emit(["enable",2903])
+    emit(["enable",2977])
+    buildMeshes()
+    drop buildTextures()
+}

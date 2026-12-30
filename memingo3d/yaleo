@@ -1,0 +1,29 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+work=$(mktemp -d /dev/shm/yaleo.XXXXXXXX)
+bin=$(mktemp -d /tmp/yaleo.XXXXXXXX)
+cleanup() {
+  if [ -n "${server:-}" ]; then kill "$server" 2>/dev/null || true; fi
+  rm -rf "$work" "$bin"
+}
+trap cleanup EXIT
+cat game.mgo gl/graphics.mgo gl/studio.mgo > "$work/main.mgo"
+cp garden.json "$work/"
+if [ -f custom.json ]; then cp custom.json "$work/"; fi
+cc -Wall -O2 gl/bridge.c -o "$bin/bridge" -l:libSDL2-2.0.so.0 -l:libGL.so.1 -l:libjson-c.so.5
+export YALEO_DIR="$PWD"
+if [ -n "${YALEO_TEST:-}" ]; then export YALEO_DIR="$work"; fi
+echo 0 > "$work/events"
+(cd "$work"; exec "$bin/bridge") &
+server=$!
+while [ ! -f "$work/ready" ]; do kill -0 "$server"; sleep .02; done
+(cd "$work"; if [ "${1:-}" = --source ]; then
+    memingo run main.mgo
+else
+    memingo compile main.mgo -o game.mgc
+    memingo run-bytecode game.mgc
+fi)
+if ! grep -qx stop "$work/input"; then exit 1; fi
+wait "$server"
+server=

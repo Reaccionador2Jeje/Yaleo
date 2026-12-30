@@ -2,3 +2,4 @@ custom.json
 custom.json.tmp
 __pycache__/
 Yaleo.zip*
+.venv-gl/

@@ -1,0 +1,232 @@
+# Yaleo Studio. SDL scancodes, independent of keyboard layout.
+vibe document = json_parse(read_file("garden.json"))
+when file_exists("custom.json") && env("YALEO_TEST","") == "" {
+    document = json_parse(read_file("custom.json"))
+}
+vibe selected = 1
+vibe editing = based
+vibe playing = ghost
+vibe paused = cringe
+vibe past = []
+vibe future = []
+vibe dirty = cringe
+vibe note = ""
+vibe prev = []
+vibe held = []
+vibe fps = 30
+vibe running = based
+vibe refresh = based
+
+ritual pressed(key) { drop held[key] == 1 && prev[key] == 0 }
+
+ritual snapshot() { drop json_stringify([document,selected]) }
+ritual remember() {
+    push(past,snapshot())
+    when headcount(past)>48 { past = slice(past,1,headcount(past)) }
+    future = []
+    dirty = based
+    note = ""
+}
+
+ritual restore(src,dst) {
+    vibe n = headcount(src)
+    when n == 0 { drop src }
+    push(dst,snapshot())
+    vibe state = json_parse(src[n-1])
+    document = state[0]
+    selected = state[1]
+    dirty = based
+    drop slice(src,0,n-1)
+}
+
+ritual blocked() {
+    vibe i = 1
+    grind i < headcount(document.entities) {
+        vibe a = document.entities[i]
+        vibe j = 1
+        grind j < i {
+            vibe b = document.entities[j]
+            when abs(a.position[0]-b.position[0])*2 < a.size[0]+b.size[0] && abs(a.position[2]-b.position[2])*2 < a.size[2]+b.size[2] { drop based }
+            j = j+1
+        }
+        i = i+1
+    }
+    drop cringe
+}
+
+ritual beginPlay() {
+    when blocked() { note = "Objetos superpuestos"; drop ghost }
+    playing = json_parse(json_stringify(document))
+    start(playing)
+    editing = cringe
+    paused = cringe
+    note = ""
+}
+
+ritual addNode(kind) {
+    remember()
+    vibe obj = {id:uuid(),name:kind,kind:"cube",position:[0,0,0],size:[50,64,50],color:"#8B8E9A",body:"static",controller:"none",visible:based,texture:"",rotation:[0,0,0],rules:[],speed:260,jump:500}
+    when kind == "Cristal" {
+        set_value(obj,"kind","pyramid")
+        set_value(obj,"color","#FFC13A")
+        set_value(obj,"body","trigger")
+        set_value(obj,"rules",[{event:"touch",action:"score",value:1},{event:"touch",action:"hide"}])
+    }
+    when kind == "Peligro" {
+        set_value(obj,"color","#EB403B")
+        set_value(obj,"body","trigger")
+        set_value(obj,"rules",[{event:"touch",action:"restart"}])
+    }
+    selected = headcount(document.entities)
+    push(document.entities,obj)
+    vibe i = 0
+    grind i < 100 && blocked() {
+        set_value(obj.position,0,-315+70*(i%10))
+        set_value(obj.position,2,-315+70*floor(i/10))
+        i = i+1
+    }
+}
+
+ritual editScene() {
+    when pressed(43) { selected = selected%(headcount(document.entities)-1)+1 }
+    when pressed(29) { past = restore(past,future) }
+    when pressed(28) { future = restore(future,past) }
+    when pressed(30) { addNode("Bloque") }
+    when pressed(31) { addNode("Cristal") }
+    when pressed(32) { addNode("Peligro") }
+    vibe obj = document.entities[selected]
+    when pressed(76) && obj.controller != "topdown" && action(obj,"win") == ghost {
+        remember()
+        vibe result = []
+        vibe i = 0
+        grind i < headcount(document.entities) {
+            when i != selected { push(result,document.entities[i]) }
+            i = i+1
+        }
+        set_value(document,"entities",result)
+        selected = 1
+        drop ghost
+    }
+    vibe dx = held[79]-held[80]
+    vibe dz = held[82]-held[81]
+    when dx != 0 || dz != 0 {
+        when prev[79]+prev[80]+prev[81]+prev[82] == 0 { remember() }
+        vibe lx = (document.entities[0].size[0]-obj.size[0])/2
+        vibe lz = (document.entities[0].size[2]-obj.size[2])/2
+        set_value(obj.position,0,clamp(obj.position[0]+dx*5,-lx,lx))
+        set_value(obj.position,2,clamp(obj.position[2]+dz*5,-lz,lz))
+    }
+    when pressed(23) {
+        remember()
+        vibe index = 0
+        grind index < headcount(materials) && materials[index] != obj.texture { index = index+1 }
+        set_value(obj,"texture",materials[(index+1)%headcount(materials)])
+    }
+    when pressed(59) {
+        write_file("custom.json",json_stringify(document))
+        vibe dest = env("YALEO_DIR","")+"/custom.json"
+        vibe tmp = dest+"."+uuid()
+        when process.run(["cp","custom.json",tmp]).ok && process.run(["mv",tmp,dest]).ok {
+            dirty = cringe
+            note = "Guardado"
+        } nah { note = "Error al guardar" }
+    }
+}
+
+ritual controls(dt) {
+    when pressed(41) {
+        when dirty && note != "Esc otra vez para salir" { note = "Esc otra vez para salir" } nah { running = cringe }
+    }
+    when pressed(62) {
+        when editing { beginPlay() } nah { editing = based }
+    }
+    when pressed(63) { shadows = !shadows }
+    when pressed(64) { lights = !lights }
+    when pressed(65) { textures = !textures }
+    when pressed(66) {
+        when fps == 30 { fps = 60 } nah { fps = 30 }
+    }
+    when pressed(20) { heading = (heading+270)%360 }
+    when pressed(8) { heading = (heading+90)%360 }
+    distance = clamp(distance+(held[45]-held[46])*18,900,1800)
+    when editing { editScene() } nah {
+        when pressed(21) { beginPlay() }
+        when pressed(44) { paused = !paused }
+        when !paused {
+            vibe x = held[7]-held[4]
+            vibe z = held[26]-held[22]
+            vibe scale = 1
+            when x != 0 && z != 0 { scale = 0.70710678 }
+            vibe t = heading/90
+            vibe c = [1,0,-1,0]
+            vibe s = [0,1,0,-1]
+            tick((x*c[floor(t)]+z*s[floor(t)])*scale,(z*c[floor(t)]-x*s[floor(t)])*scale,dt)
+        }
+    }
+}
+
+ritual render() {
+    vibe title = "Yaleo 0.4 | "
+    when editing {
+        drawWorld(document,selected)
+        vibe obj = document.entities[selected]
+        title = title+obj.name+" | Tab: seleccionar   T: "+obj.texture+"   F2: guardar   F5: jugar"
+        when dirty { title = title+" *" }
+    } nah {
+        drawWorld(playing,0)
+        title = title+"Puntos "+points+"   Restantes "+remaining+"   Caídas "+deaths+"   F5: editar"
+        when paused { title = title+" | Pausa" }
+        when won { title = title+" | Ganaste" }
+    }
+    emit(["title",title+" | "+fps+" FPS máx.  "+note])
+}
+
+ritual launch() {
+    vibe serial = 0
+    when !initGraphics() { drop cringe }
+    vibe test = env("YALEO_TEST","")
+    when test != "" {
+        shadows = test != "no-shadow"
+        textures = test != "no-texture"
+        lights = test != "no-light"
+        when test == "play" { beginPlay() }
+    }
+    vibe last = now()
+    grind running {
+        vibe clock = now()
+        when refresh { render() }
+        serial = serial+1
+        write_file("input",json_stringify(batch)+"\n")
+        write_file("pending","1")
+        batch = []
+        vibe reply = lines(read_file("events"))
+        grind parse_int(reply[0]) != serial {
+            when now()-clock > 8 { drop cringe }
+            sleep(0.001)
+            reply = lines(read_file("events"))
+        }
+        vibe event = json_parse(reply[1])
+        when event.quit == 1 || (test != "" && test != "sequence") { running = cringe }
+        when test == "sequence" {
+            vibe script = [0,30,0,23,0,29,0,28,0,62,0,26,0,44,0,62,0,59,0]
+            set_value(event.keys,script[serial-1],1)
+            when serial == headcount(script) { running = cringe }
+        }
+        prev = held
+        held = event.keys
+        when headcount(prev) == 0 { prev = held }
+        refresh = serial%30 == 0 || !editing || json_stringify(prev) != json_stringify(held) || contains(held,1)
+        controls(clamp(clock-last,0,0.05))
+        last = clock
+        vibe wait = 1/fps-(now()-clock)
+        when wait > 0 { sleep(wait) }
+    }
+    when test == "sequence" {
+        when !editing || dirty || headcount(document.entities) != 9 || document.entities[8].texture != "liso" || playing == ghost { drop cringe }
+        spill "Yaleo sequence OK"
+    }
+    write_file("input","stop\n")
+    write_file("pending","1")
+    drop based
+}
+when !launch() { spill "Error de conexión OpenGL" }
