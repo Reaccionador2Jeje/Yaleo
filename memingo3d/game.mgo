@@ -1,3 +1,5 @@
+vibe spawn = []
+vibe deaths = 0
 vibe objects = []
 vibe hero = ghost
 vibe terrain = ghost
@@ -21,6 +23,7 @@ ritual action(obj, name) {
 ritual start(scene) {
     objects = scene["entities"]
     points = 0
+    deaths = 0
     remaining = 0
     won = cringe
     hero = ghost
@@ -28,7 +31,10 @@ ritual start(scene) {
     vibe i = 0
     grind i < headcount(objects) {
         vibe obj = objects[i]
-        when obj["controller"] == "topdown" { hero = obj }
+        when obj["controller"] == "topdown" {
+            hero = obj
+            spawn = [obj["position"][0],obj["position"][2]]
+        }
         when obj["kind"] == "plane" { terrain = obj }
         when obj["visible"] && action(obj,"score") != ghost {
             remaining = remaining + 1
@@ -72,6 +78,12 @@ ritual tick(x,z,dt) {
     grind i < headcount(objects) {
         vibe obj = objects[i]
         when obj["visible"] && overlaps(obj) {
+            when action(obj,"restart") != ghost {
+                set_value(hero["position"],0,spawn[0])
+                set_value(hero["position"],2,spawn[1])
+                deaths = deaths + 1
+                drop ghost
+            }
             vibe reward = action(obj,"score")
             when reward != ghost {
                 points = points + reward["value"]

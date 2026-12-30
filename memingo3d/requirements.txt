@@ -1,0 +1,2 @@
+pygame-ce==2.5.9
+git+https://github.com/Reaccionador2Jeje/Memingo.git@130675b61fca7ff4a3a261a737705298d4c73cf8
