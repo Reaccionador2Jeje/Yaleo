@@ -1,0 +1,85 @@
+vibe objects = []
+vibe hero = ghost
+vibe terrain = ghost
+vibe points = 0
+vibe remaining = 0
+vibe won = cringe
+
+ritual action(obj, name) {
+    vibe rules = obj["rules"]
+    vibe i = 0
+    grind i < headcount(rules) {
+        vibe rule = rules[i]
+        when rule["event"] == "touch" && rule["action"] == name {
+            drop rule
+        }
+        i = i + 1
+    }
+    drop ghost
+}
+
+ritual start(scene) {
+    objects = scene["entities"]
+    points = 0
+    remaining = 0
+    won = cringe
+    hero = ghost
+    terrain = ghost
+    vibe i = 0
+    grind i < headcount(objects) {
+        vibe obj = objects[i]
+        when obj["controller"] == "topdown" { hero = obj }
+        when obj["kind"] == "plane" { terrain = obj }
+        when obj["visible"] && action(obj,"score") != ghost {
+            remaining = remaining + 1
+        }
+        i = i + 1
+    }
+}
+
+ritual overlaps(obj) {
+    vibe p = hero["position"]
+    vibe q = obj["position"]
+    vibe a = hero["size"]
+    vibe b = obj["size"]
+    drop abs(p[0]-q[0])*2 < a[0]+b[0] && abs(p[2]-q[2])*2 < a[2]+b[2]
+}
+
+ritual move(axis, distance) {
+    when distance == 0 { drop ghost }
+    vibe p = hero["position"]
+    vibe old = p[axis]
+    vibe center = terrain["position"][axis]
+    vibe limit = (terrain["size"][axis]-hero["size"][axis])/2
+    set_value(p,axis,clamp(old+distance,center-limit,center+limit))
+    vibe i = 0
+    grind i < headcount(objects) {
+        vibe obj = objects[i]
+        when obj["visible"] && obj["body"] == "static" && overlaps(obj) {
+            set_value(p,axis,old)
+            drop ghost
+        }
+        i = i + 1
+    }
+}
+
+ritual tick(x,z,dt) {
+    when won { drop ghost }
+    vibe step = hero["speed"] * dt
+    move(0,x*step)
+    move(2,z*step)
+    vibe i = 0
+    grind i < headcount(objects) {
+        vibe obj = objects[i]
+        when obj["visible"] && overlaps(obj) {
+            vibe reward = action(obj,"score")
+            when reward != ghost {
+                points = points + reward["value"]
+                remaining = remaining - 1
+                set_value(obj,"visible",cringe)
+            }
+            when remaining == 0 && action(obj,"win") != ghost { won = based }
+        }
+        i = i + 1
+    }
+}

@@ -1,0 +1,276 @@
+{
+  "format_version": 1,
+  "name": "Garden",
+  "background": "#D4E0E7",
+  "entities": [
+    {
+      "id": "0",
+      "name": "Garden",
+      "kind": "plane",
+      "position": [
+        0,
+        45,
+        0
+      ],
+      "size": [
+        740,
+        8,
+        740
+      ],
+      "color": "#86AD79",
+      "controller": "none",
+      "body": "none",
+      "visible": true,
+      "speed": 260,
+      "rules": [],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "texture": "",
+      "jump": 500
+    },
+    {
+      "id": "1",
+      "name": "Explorer",
+      "kind": "cube",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        64,
+        64,
+        64
+      ],
+      "color": "#4C9CD6",
+      "controller": "topdown",
+      "body": "none",
+      "visible": true,
+      "speed": 260,
+      "rules": [],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "texture": "",
+      "jump": 500
+    },
+    {
+      "id": "2",
+      "name": "Crystal 1",
+      "kind": "pyramid",
+      "position": [
+        -200,
+        0,
+        -150
+      ],
+      "size": [
+        45,
+        60,
+        45
+      ],
+      "color": "#E7AC3D",
+      "controller": "none",
+      "body": "trigger",
+      "visible": true,
+      "speed": 260,
+      "rules": [
+        {
+          "event": "touch",
+          "action": "score",
+          "value": 1
+        },
+        {
+          "event": "touch",
+          "action": "hide"
+        }
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "texture": "",
+      "jump": 500
+    },
+    {
+      "id": "3",
+      "name": "Crystal 2",
+      "kind": "pyramid",
+      "position": [
+        200,
+        0,
+        -180
+      ],
+      "size": [
+        45,
+        60,
+        45
+      ],
+      "color": "#E7AC3D",
+      "controller": "none",
+      "body": "trigger",
+      "visible": true,
+      "speed": 260,
+      "rules": [
+        {
+          "event": "touch",
+          "action": "score",
+          "value": 1
+        },
+        {
+          "event": "touch",
+          "action": "hide"
+        }
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "texture": "",
+      "jump": 500
+    },
+    {
+      "id": "4",
+      "name": "Crystal 3",
+      "kind": "pyramid",
+      "position": [
+        -130,
+        0,
+        170
+      ],
+      "size": [
+        45,
+        60,
+        45
+      ],
+      "color": "#E7AC3D",
+      "controller": "none",
+      "body": "trigger",
+      "visible": true,
+      "speed": 260,
+      "rules": [
+        {
+          "event": "touch",
+          "action": "score",
+          "value": 1
+        },
+        {
+          "event": "touch",
+          "action": "hide"
+        }
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "texture": "",
+      "jump": 500
+    },
+    {
+      "id": "5",
+      "name": "Crystal 4",
+      "kind": "pyramid",
+      "position": [
+        210,
+        0,
+        190
+      ],
+      "size": [
+        45,
+        60,
+        45
+      ],
+      "color": "#E7AC3D",
+      "controller": "none",
+      "body": "trigger",
+      "visible": true,
+      "speed": 260,
+      "rules": [
+        {
+          "event": "touch",
+          "action": "score",
+          "value": 1
+        },
+        {
+          "event": "touch",
+          "action": "hide"
+        }
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "texture": "",
+      "jump": 500
+    },
+    {
+      "id": "6",
+      "name": "Goal",
+      "kind": "cube",
+      "position": [
+        0,
+        0,
+        -310
+      ],
+      "size": [
+        72,
+        72,
+        72
+      ],
+      "color": "#9D83C8",
+      "controller": "none",
+      "body": "none",
+      "visible": true,
+      "speed": 260,
+      "rules": [
+        {
+          "event": "touch",
+          "action": "win"
+        }
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "texture": "",
+      "jump": 500
+    },
+    {
+      "id": "7",
+      "name": "Rock",
+      "kind": "cube",
+      "position": [
+        120,
+        0,
+        40
+      ],
+      "size": [
+        70,
+        80,
+        100
+      ],
+      "color": "#8B8E9A",
+      "controller": "none",
+      "body": "static",
+      "visible": true,
+      "speed": 260,
+      "rules": [],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "texture": "",
+      "jump": 500
+    }
+  ]
+}
